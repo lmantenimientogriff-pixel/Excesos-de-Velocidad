@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Excesos de Velocidad — Griffouliere</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{
+  --R:#C00000; --N:#1a1a1a; --BG:#f4f5f7; --BO:#e0e2e8; --GT:#6b7280;
+  --G:#1D9E75; --A:#EF9F27; --O:#E07B39; --B:#378ADD;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Calibri,"Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;background:var(--BG);color:var(--N);font-size:14px}
+header{position:sticky;top:0;z-index:1000;height:52px;background:var(--N);display:flex;align-items:center;gap:12px;padding:0 16px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.badge-emp{background:var(--R);color:#fff;font-weight:700;font-size:11px;letter-spacing:2.5px;padding:5px 9px;border-radius:2px}
+.hdr-title{color:#fff;font-size:15px;font-weight:600}
+.hdr-upd{margin-left:auto;color:#9ca3af;font-size:12px}
+.btn-hdr{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:4px;padding:6px 10px;font-size:12px;cursor:pointer;font-family:inherit}
+.btn-hdr:hover{background:rgba(255,255,255,.2)}
+
+/* Pestañas */
+.tabs{display:flex;gap:0;background:#fff;border-bottom:1px solid var(--BO);padding:0 16px;position:sticky;top:52px;z-index:999}
+.tab{padding:13px 22px;font-size:14px;font-weight:600;color:var(--GT);cursor:pointer;border:none;background:none;border-bottom:3px solid transparent;font-family:inherit}
+.tab.active{color:var(--R);border-bottom-color:var(--R)}
+.tab .cnt{display:inline-block;margin-left:6px;background:var(--BG);color:var(--GT);border-radius:10px;padding:1px 8px;font-size:12px}
+.tab.active .cnt{background:var(--R);color:#fff}
+
+main.wide{max-width:1400px;margin:0 auto;padding:16px}
+
+/* Barra de título + filtros */
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:16px}
+.topbar h1{font-size:22px;font-weight:700;letter-spacing:.3px;margin-right:auto}
+.filtro{position:relative}
+.filtro>button,.filtro select,.filtro input{background:#fff;border:1px solid var(--BO);border-radius:4px;padding:9px 12px;font-size:14px;font-family:inherit;color:var(--N);box-shadow:0 1px 3px rgba(0,0,0,.08);cursor:pointer}
+.filtro>button{min-width:150px;text-align:left;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.filtro>button::after{content:"▾";color:var(--GT)}
+.filtro>button.on{border-color:var(--R);color:var(--R)}
+.dd{display:none;position:absolute;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--BO);border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.15);padding:8px;min-width:200px;max-height:320px;overflow:auto;z-index:1001}
+.dd.open{display:block}
+.dd label{display:flex;gap:8px;align-items:center;padding:5px 4px;cursor:pointer;font-size:14px}
+.dd label:hover{background:var(--BG)}
+.dd .dd-acc{display:flex;gap:6px;border-bottom:1px solid var(--BO);padding-bottom:6px;margin-bottom:4px}
+.dd .dd-acc a{font-size:12px;color:var(--B);cursor:pointer}
+.periodo-custom{display:none;gap:6px;align-items:center}
+.periodo-custom.on{display:flex}
+.periodo-custom input{cursor:text;padding:8px}
+.btn-limpiar{background:none;border:none;color:var(--GT);font-size:13px;cursor:pointer;text-decoration:underline;font-family:inherit}
+
+/* Grilla de paneles */
+.grid{display:grid;gap:16px}
+.g3{grid-template-columns:1fr 1fr 1fr}
+.g2{grid-template-columns:1fr 1fr}
+.panel{background:#fff;border:1px solid var(--BO);border-radius:6px;padding:16px;min-width:0}
+.panel h2{font-size:16px;font-weight:700;text-align:center;margin-bottom:12px;letter-spacing:.3px;text-transform:uppercase}
+.col-mid{display:flex;flex-direction:column;gap:16px;min-width:0}
+.grid>*{min-width:0}
+.vacio{color:var(--GT);text-align:center;padding:30px 0;font-size:13px}
+
+/* Barras horizontales */
+.bars{max-height:520px;overflow:auto;padding-right:4px}
+.bar-item{display:grid;grid-template-columns:minmax(110px,44%) 1fr;align-items:center;gap:8px;margin-bottom:4px}
+.bar-lbl{min-width:0;font-size:12.5px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-track{display:flex;align-items:center;gap:6px;min-width:0}
+.bar-fill{height:16px;background:var(--B);border-radius:0 2px 2px 0;min-width:2px}
+.bar-val{font-size:12px;font-weight:700;color:var(--B)}
+
+/* Tortas */
+.pie-wrap{display:flex;align-items:flex-start;gap:14px;justify-content:center}
+.pie{position:relative;width:190px;height:190px;border-radius:50%;flex-shrink:0}
+.pie .lbl{position:absolute;transform:translate(-50%,-50%);font-size:11px;font-weight:700;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.5);pointer-events:none}
+.legend{max-height:190px;overflow:auto;font-size:12px;min-width:0;flex:1}
+.legend div{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}
+.legend span.sw{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.legend span.tx{overflow:hidden;text-overflow:ellipsis}
+.legend span.pc{margin-left:auto;color:var(--GT);padding-left:6px}
+
+/* SVG charts */
+.svgbox{width:100%;overflow-x:auto}
+.svgbox svg{display:block}
+.ley-serie{display:flex;gap:16px;justify-content:center;font-size:12px;margin-bottom:6px}
+.ley-serie i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+#mapa{height:380px;border-radius:4px}
+
+/* Tabla detalle */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#0066CC;color:#fff;padding:9px 8px;font-weight:700;text-align:center;cursor:pointer;white-space:nowrap;user-select:none}
+th:first-child{text-align:left}
+td{padding:8px;border-bottom:1px solid #fff;white-space:nowrap}
+tbody tr:nth-child(odd) td{background:#e3e3e3}
+tbody tr:nth-child(even) td{background:#0066CC;color:#fff}
+tbody tr:nth-child(even) td a{color:#fff}
+td.c{text-align:center}
+td.ub{max-width:460px;overflow:hidden;text-overflow:ellipsis}
+td a{color:var(--N)}
+.pag{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:10px;font-size:13px}
+.pag button{background:#fff;border:1px solid var(--BO);border-radius:4px;padding:4px 10px;cursor:pointer;font-size:14px}
+.pag button:disabled{opacity:.4;cursor:default}
+
+/* Cards mobile */
+.cards{display:none}
+.card{background:#fff;border:1px solid var(--BO);border-left:4px solid var(--R);border-radius:4px;padding:10px 12px;margin-bottom:8px;font-size:13px}
+.card b{display:block;font-size:14px}
+.card .meta{color:var(--GT);margin-top:3px}
+
+.loading{position:fixed;inset:0;background:rgba(244,245,247,.85);display:flex;align-items:center;justify-content:center;z-index:2000;font-size:15px;color:var(--GT)}
+.loading.hide{display:none}
+.spin{width:28px;height:28px;border:3px solid var(--BO);border-top-color:var(--R);border-radius:50%;animation:sp .8s linear infinite;margin-right:10px}
+@keyframes sp{to{transform:rotate(360deg)}}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:12px 18px;border-radius:6px;color:#fff;font-size:14px;display:none;z-index:3000;max-width:90vw}
+#toast.ok{background:var(--G)} #toast.err{background:var(--R)}
+
+@media (max-width:1100px){ .g3{grid-template-columns:1fr} }
+@media (max-width:899px){
+  .g2{grid-template-columns:1fr}
+  .tbl-wrap,.pag{display:none}
+  .cards{display:block}
+  .topbar h1{font-size:18px;width:100%}
+  .hdr-upd{display:none}
+  .pie-wrap{flex-wrap:wrap}
+  .pie{width:170px;height:170px}
+  .legend{flex-basis:100%;max-height:160px}
+  .bar-item{grid-template-columns:42% 1fr}
+}
+@media (min-width:900px){ .cards{display:none!important} }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="badge-emp">GRIFFOULIERE</span>
+  <span class="hdr-title">Excesos de Velocidad</span>
+  <span class="hdr-upd" id="hdrUpd"></span>
+  <button class="btn-hdr" onclick="recargar()" title="Volver a leer el Sheet">↻ Actualizar</button>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-tipo="80" onclick="cambiarTab('80')">+80 km/h <span class="cnt" id="cnt80">–</span></button>
+  <button class="tab" data-tipo="72" onclick="cambiarTab('72')">+72 km/h c/lluvia <span class="cnt" id="cnt72">–</span></button>
+</nav>
+
+<main class="wide">
+  <div class="topbar">
+    <h1 id="titulo">ANÁLISIS EXCESOS DE 80 KM/H</h1>
+
+    <div class="filtro">
+      <select id="fPeriodo" onchange="onPeriodo()">
+        <option value="todo">Selecciona un período (todo)</option>
+        <option value="hoy">Hoy</option>
+        <option value="7">Últimos 7 días</option>
+        <option value="30">Últimos 30 días</option>
+        <option value="mes">Este mes</option>
+        <option value="mesant">Mes pasado</option>
+        <option value="anio">Este año</option>
+        <option value="anioant">Año pasado</option>
+        <option value="custom">Personalizado…</option>
+      </select>
+    </div>
+    <div class="periodo-custom" id="perCustom">
+      <div class="filtro"><input type="date" id="fDesde" onchange="render()"></div>
+      <span>a</span>
+      <div class="filtro"><input type="date" id="fHasta" onchange="render()"></div>
+    </div>
+
+    <div class="filtro">
+      <button id="btnGps" onclick="toggleDD('ddGps',event)">Vel. GPS</button>
+      <div class="dd" id="ddGps"></div>
+    </div>
+    <div class="filtro">
+      <button id="btnTaco" onclick="toggleDD('ddTaco',event)">Vel. Tacógrafo</button>
+      <div class="dd" id="ddTaco"></div>
+    </div>
+    <button class="btn-limpiar" onclick="limpiarFiltros()">Restablecer</button>
+  </div>
+
+  <!-- Fila 1: conductor | tortas | unidad -->
+  <div class="grid g3">
+    <div class="panel">
+      <h2>Excesos por conductor</h2>
+      <div class="bars" id="barCond"></div>
+    </div>
+    <div class="col-mid">
+      <div class="panel">
+        <h2>Porcentaje por conductor</h2>
+        <div id="pieCond"></div>
+      </div>
+      <div class="panel">
+        <h2>Porcentaje por unidad</h2>
+        <div id="pieUni"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Excesos por unidad</h2>
+      <div class="bars" id="barUni"></div>
+    </div>
+  </div>
+
+  <!-- Fila 2: zonas | GPS vs tacógrafo -->
+  <div class="grid g2" style="margin-top:16px">
+    <div class="panel">
+      <h2>Zonas con exceso</h2>
+      <div id="pieZona"></div>
+    </div>
+    <div class="panel">
+      <h2>Vel GPS y Veloc Tacógrafo</h2>
+      <div class="ley-serie"><span><i style="background:var(--B)"></i>Vel. GPS</span><span><i style="background:var(--O)"></i>Vel. Tacógrafo</span></div>
+      <div class="svgbox" id="chVel"></div>
+    </div>
+  </div>
+
+  <!-- Fila 3: mapa | evolución -->
+  <div class="grid g2" style="margin-top:16px">
+    <div class="panel">
+      <h2>Mapa de calor de excesos</h2>
+      <div id="mapa"></div>
+    </div>
+    <div class="panel">
+      <h2>Excesos a lo largo del tiempo</h2>
+      <div class="svgbox" id="chTiempo"></div>
+    </div>
+  </div>
+
+  <!-- Detalle -->
+  <div class="panel" style="margin-top:16px">
+    <h2>Detalle de excesos</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th data-k="conductor">Conductor</th>
+          <th data-k="vehiculo">Vehículo</th>
+          <th data-k="fecha">Fecha ▼</th>
+          <th data-k="ubicacion">Ubicación</th>
+          <th data-k="velGps">Vel. GPS</th>
+          <th data-k="velTaco">Vel. Tacógrafo</th>
+        </tr></thead>
+        <tbody id="tbDet"></tbody>
+      </table>
+    </div>
+    <div class="pag">
+      <span id="pagInfo"></span>
+      <button id="pagPrev" onclick="pagina(-1)">‹</button>
+      <button id="pagNext" onclick="pagina(1)">›</button>
+    </div>
+    <div class="cards" id="cardsDet"></div>
+  </div>
+</main>
+
+<div class="loading" id="loading"><div class="spin"></div>Cargando datos…</div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script>
+/* ================== CONFIG ================== */
+const API_URL = 'https://script.google.com/macros/s/AKfycbw3yp8R8Oi_m7XINHiZjKSBUdPs2iZamthqSqk1VHUJNTf_37XtGdbTjx3A7uXxGJMA/exec';
+
+const TITULOS = {
+  '80': 'ANÁLISIS EXCESOS DE 80 KM/H',
+  '72': 'ANÁLISIS EXCESOS DE 72 KM/H CON LLUVIA'
+};
+// Paleta categórica para tortas (primeros colores = paleta institucional)
+const PAL = ['#378ADD','#E07B39','#9b6bd6','#8fb85a','#1fb5c4','#EF9F27','#e86aa8','#5b5fb8','#d9a77a','#7fd0ef',
+             '#1D9E75','#C00000','#b0b84a','#6b7280','#2f6db5','#c96b3b','#7b4fa8','#4f9c74','#a83a6a','#9aa3b0'];
+const POR_PAG = 100;
+
+/* ================== ESTADO ================== */
+let tipoActual = '80';
+const DATA = { '80': null, '72': null };
+const ACT = { '80': '', '72': '' };
+let selGps = null, selTaco = null;   // Set de valores seleccionados (null = todos)
+let orden = { k: 'fecha', asc: false };
+let pag = 0;
+let mapa = null, capaHeat = null, capaPts = null;
+
+/* ================== CARGA ================== */
+async function cargar(tipo, forzar) {
+  if (DATA[tipo] && !forzar) return DATA[tipo];
+  if (!API_URL || API_URL.indexOf('PEGAR') === 0) {
+    mostrarToast('Falta configurar API_URL con la URL /exec del Apps Script', 'err');
+    DATA[tipo] = [];
+    return DATA[tipo];
+  }
+  const url = API_URL + '?' + new URLSearchParams({ action: 'getExcesos', tipo: tipo });
+  const r = await fetch(url);
+  const j = await r.json();
+  if (!j.ok) { mostrarToast(j.error || 'Error al leer datos', 'err'); DATA[tipo] = []; return DATA[tipo]; }
+  DATA[tipo] = j.data.map(d => Object.assign(d, { _f: d.fecha ? new Date(d.fecha) : null }));
+  ACT[tipo] = j.actualizado || '';
+  document.getElementById('cnt' + tipo).textContent = DATA[tipo].length;
+  return DATA[tipo];
+}
+
+async function init() {
+  setLoading(true);
+  try {
+    await Promise.all([cargar('80'), cargar('72')]);
+  } catch (e) {
+    mostrarToast('No se pudo conectar con el Apps Script: ' + e.message, 'err');
+  }
+  setLoading(false);
+  armarDropdowns();
+  render();
+}
+
+async function recargar() {
+  setLoading(true);
+  try { await cargar(tipoActual, true); } catch (e) { mostrarToast('Error: ' + e.message, 'err'); }
+  setLoading(false);
+  armarDropdowns();
+  render();
+  mostrarToast('Datos actualizados', 'ok');
+}
+
+function cambiarTab(tipo) {
+  tipoActual = tipo;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tipo === tipo));
+  document.getElementById('titulo').textContent = TITULOS[tipo];
+  selGps = null; selTaco = null; pag = 0;
+  armarDropdowns();
+  render();
+}
+
+/* ================== FILTROS ================== */
+function onPeriodo() {
+  const v = document.getElementById('fPeriodo').value;
+  document.getElementById('perCustom').classList.toggle('on', v === 'custom');
+  pag = 0; render();
+}
+
+function rangoPeriodo() {
+  const v = document.getElementById('fPeriodo').value;
+  const h = new Date(); const y = h.getFullYear(), m = h.getMonth(), d = h.getDate();
+  switch (v) {
+    case 'hoy': return [new Date(y, m, d), new Date(y, m, d + 1)];
+    case '7': return [new Date(y, m, d - 6), new Date(y, m, d + 1)];
+    case '30': return [new Date(y, m, d - 29), new Date(y, m, d + 1)];
+    case 'mes': return [new Date(y, m, 1), new Date(y, m + 1, 1)];
+    case 'mesant': return [new Date(y, m - 1, 1), new Date(y, m, 1)];
+    case 'anio': return [new Date(y, 0, 1), new Date(y + 1, 0, 1)];
+    case 'anioant': return [new Date(y - 1, 0, 1), new Date(y, 0, 1)];
+    case 'custom': {
+      const a = document.getElementById('fDesde').value, b = document.getElementById('fHasta').value;
+      const ini = a ? new Date(a + 'T00:00:00') : null;
+      const fin = b ? new Date(new Date(b + 'T00:00:00').getTime() + 86400000) : null;
+      return [ini, fin];
+    }
+    default: return [null, null];
+  }
+}
+
+function filtrados() {
+  const base = DATA[tipoActual] || [];
+  const [ini, fin] = rangoPeriodo();
+  return base.filter(r => {
+    if (ini && (!r._f || r._f < ini)) return false;
+    if (fin && (!r._f || r._f >= fin)) return false;
+    if (selGps && !selGps.has(String(r.velGps))) return false;
+    if (selTaco && !selTaco.has(String(r.velTaco))) return false;
+    return true;
+  });
+}
+
+function armarDropdowns() {
+  const base = DATA[tipoActual] || [];
+  armarDD('ddGps', 'btnGps', 'Vel. GPS', base.map(r => r.velGps), s => { selGps = s; });
+  armarDD('ddTaco', 'btnTaco', 'Vel. Tacógrafo', base.map(r => r.velTaco), s => { selTaco = s; });
+}
+
+function armarDD(idDD, idBtn, nombre, valores, setter) {
+  const vals = [...new Set(valores.filter(v => v !== null && v !== '').map(String))].sort((a, b) => a - b);
+  const dd = document.getElementById(idDD);
+  dd.innerHTML = '<div class="dd-acc"><a data-a="all">Todos</a> · <a data-a="none">Ninguno</a></div>' +
+    vals.map(v => `<label><input type="checkbox" value="${v}" checked> ${v} km/h</label>`).join('');
+  const btn = document.getElementById(idBtn);
+  btn.textContent = nombre; btn.classList.remove('on');
+  const actualizar = () => {
+    const chk = [...dd.querySelectorAll('input')];
+    const on = chk.filter(c => c.checked).map(c => c.value);
+    const sel = on.length === chk.length ? null : new Set(on);
+    setter(sel);
+    btn.textContent = sel ? `${nombre} (${on.length})` : nombre;
+    btn.classList.toggle('on', !!sel);
+    pag = 0; render();
+  };
+  dd.querySelectorAll('input').forEach(c => c.onchange = actualizar);
+  dd.querySelector('[data-a=all]').onclick = () => { dd.querySelectorAll('input').forEach(c => c.checked = true); actualizar(); };
+  dd.querySelector('[data-a=none]').onclick = () => { dd.querySelectorAll('input').forEach(c => c.checked = false); actualizar(); };
+}
+
+function toggleDD(id, ev) {
+  ev.stopPropagation();
+  document.querySelectorAll('.dd').forEach(d => { if (d.id !== id) d.classList.remove('open'); });
+  document.getElementById(id).classList.toggle('open');
+}
+document.addEventListener('click', e => { if (!e.target.closest('.dd')) document.querySelectorAll('.dd').forEach(d => d.classList.remove('open')); });
+
+function limpiarFiltros() {
+  document.getElementById('fPeriodo').value = 'todo';
+  document.getElementById('fDesde').value = ''; document.getElementById('fHasta').value = '';
+  document.getElementById('perCustom').classList.remove('on');
+  selGps = null; selTaco = null; pag = 0;
+  armarDropdowns(); render();
+}
+
+/* ================== RENDER ================== */
+function render() {
+  const rows = filtrados();
+  document.getElementById('hdrUpd').textContent = ACT[tipoActual] ? 'Actualizado ' + ACT[tipoActual] : '';
+  barras('barCond', contar(rows, r => r.conductor));
+  barras('barUni', contar(rows, r => r.vehiculo));
+  torta('pieCond', contar(rows, r => r.conductor));
+  torta('pieUni', contar(rows, r => r.vehiculo));
+  torta('pieZona', contar(rows, r => r.ubicacion || 'Sin ubicación'));
+  chartVel(rows);
+  chartTiempo(rows);
+  renderMapa(rows);
+  tabla(rows);
+}
+
+function contar(rows, fn) {
+  const m = new Map();
+  rows.forEach(r => { const k = fn(r) || '—'; m.set(k, (m.get(k) || 0) + 1); });
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+function barras(id, pares) {
+  const el = document.getElementById(id);
+  if (!pares.length) { el.innerHTML = '<div class="vacio">Sin datos para los filtros aplicados</div>'; return; }
+  const max = pares[0][1];
+  el.innerHTML = pares.map(([k, v]) => `
+    <div class="bar-item" title="${esc(k)}: ${v}">
+      <div class="bar-lbl">${esc(k)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(v / max * 85).toFixed(1)}%"></div><span class="bar-val">${v}</span></div>
+    </div>`).join('');
+}
+
+function torta(id, pares) {
+  const el = document.getElementById(id);
+  const total = pares.reduce((s, p) => s + p[1], 0);
+  if (!total) { el.innerHTML = '<div class="vacio">Sin datos</div>'; return; }
+  let acc = 0; const segs = []; const lbls = [];
+  pares.forEach(([k, v], i) => {
+    const col = PAL[i % PAL.length];
+    const a0 = acc / total, a1 = (acc + v) / total;
+    segs.push(`${col} ${(a0 * 360).toFixed(2)}deg ${(a1 * 360).toFixed(2)}deg`);
+    const pct = v / total * 100;
+    if (pct >= 5) {
+      const mid = (a0 + a1) / 2 * 2 * Math.PI;
+      const x = 50 + 32 * Math.sin(mid), y = 50 - 32 * Math.cos(mid);
+      lbls.push(`<span class="lbl" style="left:${x}%;top:${y}%">${pct.toFixed(1)}%</span>`);
+    }
+    acc += v;
+  });
+  el.innerHTML = `<div class="pie-wrap">
+    <div class="pie" style="background:conic-gradient(${segs.join(',')})">${lbls.join('')}</div>
+    <div class="legend">${pares.map(([k, v], i) =>
+      `<div title="${esc(k)}: ${v}"><span class="sw" style="background:${PAL[i % PAL.length]}"></span><span class="tx">${esc(k)}</span><span class="pc">${(v / total * 100).toFixed(1)}%</span></div>`).join('')}
+    </div></div>`;
+}
+
+function fmtFecha(d, conHora) {
+  if (!d) return '';
+  const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
+  let s = `${d.getDate()} ${meses[d.getMonth()]} ${d.getFullYear()}`;
+  if (conHora) s += `, ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return s;
+}
+
+/* Vel. GPS vs Tacógrafo: un par de barras por evento, en orden cronológico */
+function chartVel(rows) {
+  const el = document.getElementById('chVel');
+  const ev = rows.filter(r => r._f).sort((a, b) => a._f - b._f);
+  if (!ev.length) { el.innerHTML = '<div class="vacio">Sin datos</div>'; return; }
+  const vals = ev.flatMap(r => [r.velGps, r.velTaco]).filter(v => v != null);
+  const vmin = Math.floor(Math.min(...vals)) - 1, vmax = Math.ceil(Math.max(...vals)) + 1;
+  const H = 300, pl = 34, pb = 40, pt = 18;
+  const paso = Math.max(10, Math.min(28, 900 / ev.length));
+  const W = Math.max(el.clientWidth || 600, pl + ev.length * paso + 10);
+  const y = v => pt + (H - pt - pb) * (1 - (v - vmin) / (vmax - vmin));
+  const bw = Math.max(2, paso * 0.36);
+  const conLbl = ev.length <= 60;
+  let s = `<svg width="${W}" height="${H}" font-size="10" font-family="Calibri,Arial">`;
+  for (let v = vmin; v <= vmax; v++) {
+    s += `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#eef0f3"/><text x="${pl - 6}" y="${y(v) + 3}" text-anchor="end" fill="#6b7280">${v}</text>`;
+  }
+  const cadaX = Math.ceil(ev.length / 12);
+  ev.forEach((r, i) => {
+    const x0 = pl + i * paso + paso * 0.12;
+    const tip = `${esc(r.conductor)} · ${esc(r.vehiculo)} · ${fmtFecha(r._f, true)}`;
+    if (r.velGps != null) s += `<rect x="${x0}" y="${y(r.velGps)}" width="${bw}" height="${H - pb - y(r.velGps)}" fill="#378ADD"><title>${tip} — GPS ${r.velGps}</title></rect>`;
+    if (r.velTaco != null) s += `<rect x="${x0 + bw}" y="${y(r.velTaco)}" width="${bw}" height="${H - pb - y(r.velTaco)}" fill="#E07B39"><title>${tip} — Tacógrafo ${r.velTaco}</title></rect>`;
+    if (conLbl) {
+      if (r.velGps != null) s += `<text x="${x0 + bw / 2}" y="${y(r.velGps) - 3}" text-anchor="middle" fill="#378ADD" font-weight="700">${r.velGps}</text>`;
+      if (r.velTaco != null && r.velTaco !== r.velGps) s += `<text x="${x0 + bw * 1.5}" y="${y(r.velTaco) - 3}" text-anchor="middle" fill="#E07B39" font-weight="700">${r.velTaco}</text>`;
+    }
+    if (i % cadaX === 0) s += `<text x="${x0 + bw}" y="${H - pb + 14}" text-anchor="middle" fill="#6b7280">${r._f.getDate()}/${r._f.getMonth() + 1}/${String(r._f.getFullYear()).slice(2)}</text>`;
+  });
+  s += `<line x1="${pl}" x2="${W}" y1="${H - pb}" y2="${H - pb}" stroke="#c8ccd4"/></svg>`;
+  el.innerHTML = s;
+}
+
+/* Evolución mensual */
+function chartTiempo(rows) {
+  const el = document.getElementById('chTiempo');
+  const ev = rows.filter(r => r._f);
+  if (!ev.length) { el.innerHTML = '<div class="vacio">Sin datos</div>'; return; }
+  const ini = new Date(Math.min(...ev.map(r => r._f))), fin = new Date(Math.max(...ev.map(r => r._f)));
+  const meses = [];
+  for (let d = new Date(ini.getFullYear(), ini.getMonth(), 1); d <= fin; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) meses.push(d);
+  const key = d => d.getFullYear() * 12 + d.getMonth();
+  const cnt = new Map(meses.map(m => [key(m), 0]));
+  ev.forEach(r => { const k = key(r._f); cnt.set(k, (cnt.get(k) || 0) + 1); });
+  const serie = meses.map(m => [m, cnt.get(key(m)) || 0]);
+  const H = 300, pl = 34, pb = 44, pt = 22;
+  const W = Math.max(el.clientWidth || 600, pl + serie.length * 34 + 20);
+  const max = Math.max(...serie.map(s => s[1]), 1);
+  const paso = (W - pl - 20) / Math.max(serie.length - 1, 1);
+  const x = i => pl + 10 + i * paso, y = v => pt + (H - pt - pb) * (1 - v / max);
+  const ab = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  let s = `<svg width="${W}" height="${H}" font-size="11" font-family="Calibri,Arial">`;
+  const ticks = 4;
+  for (let t = 0; t <= ticks; t++) {
+    const v = Math.round(max * t / ticks);
+    s += `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#eef0f3"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end" fill="#6b7280">${v}</text>`;
+  }
+  s += `<polyline fill="none" stroke="#378ADD" stroke-width="2.5" points="${serie.map((p, i) => x(i) + ',' + y(p[1])).join(' ')}"/>`;
+  serie.forEach(([m, v], i) => {
+    s += `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="#378ADD"><title>${ab[m.getMonth()]} ${m.getFullYear()}: ${v}</title></circle>`;
+    s += `<text x="${x(i)}" y="${y(v) - 8}" text-anchor="middle" fill="#378ADD" font-weight="700">${v}</text>`;
+    s += `<text x="${x(i)}" y="${H - pb + 16}" text-anchor="middle" fill="#6b7280">${ab[m.getMonth()]}</text>`;
+    if (i === 0 || m.getMonth() === 0) s += `<text x="${x(i)}" y="${H - pb + 30}" text-anchor="middle" fill="#6b7280" font-weight="700">${m.getFullYear()}</text>`;
+  });
+  s += `<line x1="${pl}" x2="${W}" y1="${H - pb}" y2="${H - pb}" stroke="#c8ccd4"/></svg>`;
+  el.innerHTML = s;
+}
+
+/* Mapa de calor (Leaflet + leaflet.heat) */
+function renderMapa(rows) {
+  const el = document.getElementById('mapa');
+  if (typeof L === 'undefined') { el.innerHTML = '<div class="vacio">No se pudo cargar el mapa (sin conexión a la librería)</div>'; return; }
+  if (!mapa) {
+    mapa = L.map('mapa', { scrollWheelZoom: false }).setView([-33.6, -64.5], 6);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 18
+    }).addTo(mapa);
+  }
+  if (capaHeat) mapa.removeLayer(capaHeat);
+  if (capaPts) mapa.removeLayer(capaPts);
+  const pts = rows.filter(r => r.lat != null && r.lng != null);
+  if (!pts.length) return;
+  if (L.heatLayer) {
+    capaHeat = L.heatLayer(pts.map(r => [r.lat, r.lng, 1]), { radius: 22, blur: 18, minOpacity: .35,
+      gradient: { .3: '#1D9E75', .6: '#EF9F27', .85: '#E07B39', 1: '#C00000' } }).addTo(mapa);
+  }
+  // Puntos invisibles con popup para ver el detalle al hacer clic
+  capaPts = L.layerGroup(pts.map(r => L.circleMarker([r.lat, r.lng], { radius: 6, opacity: 0, fillOpacity: 0 })
+    .bindPopup(`<b>${esc(r.conductor)}</b><br>${esc(r.vehiculo)} · ${fmtFecha(r._f, true)}<br>GPS ${r.velGps ?? '-'} / Tacógrafo ${r.velTaco ?? '-'} km/h<br><small>${esc(r.ubicacion)}</small>`))).addTo(mapa);
+  mapa.fitBounds(L.latLngBounds(pts.map(r => [r.lat, r.lng])).pad(0.15));
+  setTimeout(() => mapa.invalidateSize(), 50);
+}
+
+/* Tabla detalle */
+document.querySelectorAll('th[data-k]').forEach(th => th.onclick = () => {
+  const k = th.dataset.k;
+  orden = { k, asc: orden.k === k ? !orden.asc : k !== 'fecha' };
+  document.querySelectorAll('th[data-k]').forEach(t => t.textContent = t.textContent.replace(/ [▲▼]$/, ''));
+  th.textContent += orden.asc ? ' ▲' : ' ▼';
+  pag = 0; render();
+});
+
+function tabla(rows) {
+  const k = orden.k, s = orden.asc ? 1 : -1;
+  const ord = rows.slice().sort((a, b) => {
+    const va = k === 'fecha' ? (a._f || 0) : a[k], vb = k === 'fecha' ? (b._f || 0) : b[k];
+    if (va == null) return 1; if (vb == null) return -1;
+    return (typeof va === 'string' ? va.localeCompare(vb) : va - vb) * s;
+  });
+  const tot = ord.length, pags = Math.max(1, Math.ceil(tot / POR_PAG));
+  if (pag >= pags) pag = pags - 1;
+  const vis = ord.slice(pag * POR_PAG, pag * POR_PAG + POR_PAG);
+  const ub = r => r.maps ? `<a href="${esc(r.maps)}" target="_blank" rel="noopener">${esc(r.ubicacion)}</a>` : esc(r.ubicacion);
+  document.getElementById('tbDet').innerHTML = vis.length ? vis.map(r => `<tr>
+      <td>${esc(r.conductor)}</td><td class="c">${esc(r.vehiculo)}</td><td class="c">${fmtFecha(r._f, true)}</td>
+      <td class="ub" title="${esc(r.ubicacion)}${r.comentarios ? ' — ' + esc(r.comentarios) : ''}">${ub(r)}</td>
+      <td class="c">${r.velGps ?? ''}</td><td class="c">${r.velTaco ?? ''}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="c">Sin excesos para los filtros aplicados</td></tr>';
+  document.getElementById('pagInfo').textContent = tot ? `${pag * POR_PAG + 1} - ${pag * POR_PAG + vis.length} / ${tot}` : '0 / 0';
+  document.getElementById('pagPrev').disabled = pag === 0;
+  document.getElementById('pagNext').disabled = pag >= pags - 1;
+  document.getElementById('cardsDet').innerHTML = ord.slice(0, 50).map(r => `<div class="card">
+      <b>${esc(r.conductor)}</b>${esc(r.vehiculo)} · ${fmtFecha(r._f, true)}
+      <div class="meta">GPS ${r.velGps ?? '-'} / Tacógrafo ${r.velTaco ?? '-'} km/h</div>
+      <div class="meta">${ub(r)}</div></div>`).join('') + (tot > 50 ? `<div class="vacio">Mostrando 50 de ${tot}. Ver en computadora para el detalle completo.</div>` : '')
+    || '<div class="vacio">Sin excesos para los filtros aplicados</div>';
+}
+function pagina(d) { pag += d; tabla(filtrados()); }
+
+/* ================== UTIL ================== */
+function setLoading(on) { document.getElementById('loading').classList.toggle('hide', !on); }
+let toastT;
+function mostrarToast(msg, tipo) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = tipo || 'ok'; t.style.display = 'block';
+  clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 4000);
+}
+window.addEventListener('resize', () => { clearTimeout(window._rz); window._rz = setTimeout(render, 250); });
+
+init();
+</script>
+</body>
+</html>
