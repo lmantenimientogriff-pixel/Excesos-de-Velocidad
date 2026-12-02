@@ -544,8 +544,8 @@ function renderMapa(rows) {
   if (typeof L === 'undefined') { el.innerHTML = '<div class="vacio">No se pudo cargar el mapa (sin conexión a la librería)</div>'; return; }
   if (!mapa) {
     mapa = L.map('mapa', { scrollWheelZoom: false }).setView([-33.6, -64.5], 6);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 18
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 18
     }).addTo(mapa);
   }
   if (capaHeat) mapa.removeLayer(capaHeat);
