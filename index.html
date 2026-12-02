@@ -45,16 +45,6 @@ main.wide{max-width:1400px;margin:0 auto;padding:16px}
 .periodo-custom{display:none;gap:6px;align-items:center}
 .periodo-custom.on{display:flex}
 .periodo-custom input{cursor:text;padding:8px}
-.clk{cursor:pointer}
-.dim{opacity:.3}
-.bar-item.clk:hover .bar-fill{filter:brightness(.85)}
-.legend .clk:hover{background:var(--BG)}
-#chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-6px 0 14px;font-size:13px}
-.chips-n{font-weight:700}
-.chips-tip{color:var(--GT)}
-.chip{background:var(--R);color:#fff;border-radius:14px;padding:4px 11px;cursor:pointer;font-size:12.5px}
-.chip:hover{opacity:.85}
-.dd-busq{width:100%;padding:7px 8px;border:1px solid var(--BO);border-radius:4px;margin-bottom:6px;font-size:14px;font-family:inherit}
 .btn-limpiar{background:none;border:none;color:var(--GT);font-size:13px;cursor:pointer;text-decoration:underline;font-family:inherit}
 
 /* Grilla de paneles */
@@ -175,14 +165,6 @@ td a{color:var(--N)}
     </div>
 
     <div class="filtro">
-      <button id="btnCond" onclick="toggleDD('ddCond',event)">Conductor</button>
-      <div class="dd" id="ddCond"></div>
-    </div>
-    <div class="filtro">
-      <button id="btnUni" onclick="toggleDD('ddUni',event)">Unidad</button>
-      <div class="dd" id="ddUni"></div>
-    </div>
-    <div class="filtro">
       <button id="btnGps" onclick="toggleDD('ddGps',event)">Vel. GPS</button>
       <div class="dd" id="ddGps"></div>
     </div>
@@ -192,7 +174,6 @@ td a{color:var(--N)}
     </div>
     <button class="btn-limpiar" onclick="limpiarFiltros()">Restablecer</button>
   </div>
-  <div id="chips"></div>
 
   <!-- Fila 1: conductor | tortas | unidad -->
   <div class="grid g3">
@@ -288,24 +269,10 @@ const POR_PAG = 100;
 let tipoActual = '80';
 const DATA = { '80': null, '72': null };
 const ACT = { '80': '', '72': '' };
+let selGps = null, selTaco = null;   // Set de valores seleccionados (null = todos)
 let orden = { k: 'fecha', asc: false };
 let pag = 0;
 let mapa = null, capaHeat = null, capaPts = null;
-
-const MES_AB = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-const mesKey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-const mesLbl = k => { const [y, m] = k.split('-'); return MES_AB[+m - 1] + ' ' + y; };
-
-// Dimensiones filtrables (por desplegable o por clic en los gráficos)
-const DIMS = {
-  conductor: { lbl: 'Conductor', fn: r => r.conductor },
-  vehiculo:  { lbl: 'Unidad', fn: r => r.vehiculo },
-  ubicacion: { lbl: 'Zona', fn: r => r.ubicacion || 'Sin ubicación' },
-  mes:       { lbl: 'Mes', fn: r => r._f ? mesKey(r._f) : '', fmt: mesLbl },
-  velGps:    { lbl: 'Vel. GPS', fn: r => String(r.velGps), fmt: v => v + ' km/h' },
-  velTaco:   { lbl: 'Vel. Tacógrafo', fn: r => String(r.velTaco), fmt: v => v + ' km/h' }
-};
-let sel = {};   // dim -> Set de valores seleccionados (sin clave = todos)
 
 /* ================== CARGA ================== */
 async function cargar(tipo, forzar) {
@@ -350,7 +317,7 @@ function cambiarTab(tipo) {
   tipoActual = tipo;
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tipo === tipo));
   document.getElementById('titulo').textContent = TITULOS[tipo];
-  sel = {}; pag = 0;
+  selGps = null; selTaco = null; pag = 0;
   armarDropdowns();
   render();
 }
@@ -383,72 +350,43 @@ function rangoPeriodo() {
   }
 }
 
-// Aplica período + todas las selecciones, salvo la dimensión "excluir"
-// (el gráfico de esa dimensión sigue mostrando todos sus valores, con los no elegidos atenuados, como en Looker)
-function filtrados(excluir) {
+function filtrados() {
   const base = DATA[tipoActual] || [];
   const [ini, fin] = rangoPeriodo();
-  const activos = Object.keys(sel).filter(k => k !== excluir && sel[k]);
   return base.filter(r => {
     if (ini && (!r._f || r._f < ini)) return false;
     if (fin && (!r._f || r._f >= fin)) return false;
-    for (const k of activos) if (!sel[k].has(DIMS[k].fn(r))) return false;
+    if (selGps && !selGps.has(String(r.velGps))) return false;
+    if (selTaco && !selTaco.has(String(r.velTaco))) return false;
     return true;
   });
 }
 
-function toggleSel(dim, val, sumar) {
-  let s = sel[dim];
-  if (!sumar) {
-    s = (s && s.size === 1 && s.has(val)) ? null : new Set([val]);
-  } else {
-    s = new Set(s || []);
-    s.has(val) ? s.delete(val) : s.add(val);
-    if (!s.size) s = null;
-  }
-  if (s) sel[dim] = s; else delete sel[dim];
-  pag = 0;
-  armarDropdowns();
-  render();
-}
-
-function quitarSel(dim) { delete sel[dim]; pag = 0; armarDropdowns(); render(); }
-
 function armarDropdowns() {
-  armarDD('velGps', 'ddGps', 'btnGps', (a, b) => a - b);
-  armarDD('velTaco', 'ddTaco', 'btnTaco', (a, b) => a - b);
-  armarDD('conductor', 'ddCond', 'btnCond', (a, b) => a.localeCompare(b));
-  armarDD('vehiculo', 'ddUni', 'btnUni', (a, b) => a.localeCompare(b));
+  const base = DATA[tipoActual] || [];
+  armarDD('ddGps', 'btnGps', 'Vel. GPS', base.map(r => r.velGps), s => { selGps = s; });
+  armarDD('ddTaco', 'btnTaco', 'Vel. Tacógrafo', base.map(r => r.velTaco), s => { selTaco = s; });
 }
 
-function armarDD(dim, idDD, idBtn, cmp) {
-  const D = DIMS[dim];
-  const base = DATA[tipoActual] || [];
-  const vals = [...new Set(base.map(D.fn).filter(v => v !== '' && v !== 'null'))].sort(cmp);
-  const s = sel[dim];
+function armarDD(idDD, idBtn, nombre, valores, setter) {
+  const vals = [...new Set(valores.filter(v => v !== null && v !== '').map(String))].sort((a, b) => a - b);
   const dd = document.getElementById(idDD);
-  const abierto = dd.classList.contains('open');
-  const busq = vals.length > 12 ? '<input class="dd-busq" placeholder="Buscar…">' : '';
-  dd.innerHTML = busq + '<div class="dd-acc"><a data-a="all">Todos</a> · <a data-a="none">Ninguno</a></div>' +
-    vals.map(v => `<label><input type="checkbox" value="${esc(v)}" ${!s || s.has(v) ? 'checked' : ''}> ${esc(D.fmt ? D.fmt(v) : v)}</label>`).join('');
-  if (abierto) dd.classList.add('open');
+  dd.innerHTML = '<div class="dd-acc"><a data-a="all">Todos</a> · <a data-a="none">Ninguno</a></div>' +
+    vals.map(v => `<label><input type="checkbox" value="${v}" checked> ${v} km/h</label>`).join('');
   const btn = document.getElementById(idBtn);
-  btn.textContent = s ? `${D.lbl} (${s.size})` : D.lbl;
-  btn.classList.toggle('on', !!s);
-  const aplicar = () => {
-    const chk = [...dd.querySelectorAll('label input')];
+  btn.textContent = nombre; btn.classList.remove('on');
+  const actualizar = () => {
+    const chk = [...dd.querySelectorAll('input')];
     const on = chk.filter(c => c.checked).map(c => c.value);
-    if (on.length === chk.length) delete sel[dim]; else sel[dim] = new Set(on);
-    pag = 0; armarDropdowns(); render();
+    const sel = on.length === chk.length ? null : new Set(on);
+    setter(sel);
+    btn.textContent = sel ? `${nombre} (${on.length})` : nombre;
+    btn.classList.toggle('on', !!sel);
+    pag = 0; render();
   };
-  dd.querySelectorAll('label input').forEach(c => c.onchange = aplicar);
-  dd.querySelector('[data-a=all]').onclick = () => { dd.querySelectorAll('label input').forEach(c => c.checked = true); aplicar(); };
-  dd.querySelector('[data-a=none]').onclick = () => { dd.querySelectorAll('label input').forEach(c => c.checked = false); aplicar(); };
-  const inp = dd.querySelector('.dd-busq');
-  if (inp) inp.oninput = () => {
-    const q = inp.value.toLowerCase();
-    dd.querySelectorAll('label').forEach(l => l.style.display = l.textContent.toLowerCase().includes(q) ? '' : 'none');
-  };
+  dd.querySelectorAll('input').forEach(c => c.onchange = actualizar);
+  dd.querySelector('[data-a=all]').onclick = () => { dd.querySelectorAll('input').forEach(c => c.checked = true); actualizar(); };
+  dd.querySelector('[data-a=none]').onclick = () => { dd.querySelectorAll('input').forEach(c => c.checked = false); actualizar(); };
 }
 
 function toggleDD(id, ev) {
@@ -456,98 +394,57 @@ function toggleDD(id, ev) {
   document.querySelectorAll('.dd').forEach(d => { if (d.id !== id) d.classList.remove('open'); });
   document.getElementById(id).classList.toggle('open');
 }
+document.addEventListener('click', e => { if (!e.target.closest('.dd')) document.querySelectorAll('.dd').forEach(d => d.classList.remove('open')); });
 
 function limpiarFiltros() {
   document.getElementById('fPeriodo').value = 'todo';
   document.getElementById('fDesde').value = ''; document.getElementById('fHasta').value = '';
   document.getElementById('perCustom').classList.remove('on');
-  sel = {}; pag = 0;
+  selGps = null; selTaco = null; pag = 0;
   armarDropdowns(); render();
 }
-
-/* Clics en gráficos (filtro cruzado). Ctrl / Cmd + clic suma varios valores */
-document.addEventListener('click', e => {
-  if (!e.target.closest('.dd')) document.querySelectorAll('.dd').forEach(d => d.classList.remove('open'));
-  const sumar = e.ctrlKey || e.metaKey;
-  const chip = e.target.closest('[data-quitar]');
-  if (chip) { quitarSel(chip.dataset.quitar); return; }
-  const pie = e.target.closest('.pie');
-  if (pie && pie._pares) {
-    const r = pie.getBoundingClientRect();
-    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-    if (Math.hypot(dx, dy) > r.width / 2) return;
-    let ang = Math.atan2(dx, -dy); if (ang < 0) ang += 2 * Math.PI;
-    const frac = ang / (2 * Math.PI);
-    const tot = pie._pares.reduce((s, p) => s + p[1], 0);
-    let acc = 0;
-    for (const [k, v] of pie._pares) { acc += v / tot; if (frac <= acc) { toggleSel(pie.dataset.dim, k, sumar); return; } }
-    return;
-  }
-  const it = e.target.closest('[data-dim][data-val]');
-  if (it) toggleSel(it.dataset.dim, it.getAttribute('data-val'), sumar);
-});
 
 /* ================== RENDER ================== */
 function render() {
   const rows = filtrados();
   document.getElementById('hdrUpd').textContent = ACT[tipoActual] ? 'Actualizado ' + ACT[tipoActual] : '';
-  const pCond = contar(filtrados('conductor'), DIMS.conductor.fn);
-  const pUni = contar(filtrados('vehiculo'), DIMS.vehiculo.fn);
-  barras('barCond', pCond, 'conductor');
-  barras('barUni', pUni, 'vehiculo');
-  torta('pieCond', pCond, 'conductor');
-  torta('pieUni', pUni, 'vehiculo');
-  torta('pieZona', contar(filtrados('ubicacion'), DIMS.ubicacion.fn), 'ubicacion');
+  barras('barCond', contar(rows, r => r.conductor));
+  barras('barUni', contar(rows, r => r.vehiculo));
+  torta('pieCond', contar(rows, r => r.conductor));
+  torta('pieUni', contar(rows, r => r.vehiculo));
+  torta('pieZona', contar(rows, r => r.ubicacion || 'Sin ubicación'));
   chartVel(rows);
-  chartTiempo(filtrados('mes'));
+  chartTiempo(rows);
   renderMapa(rows);
   tabla(rows);
-  chips(rows.length);
-}
-
-function chips(n) {
-  const el = document.getElementById('chips');
-  const act = Object.keys(sel).filter(k => sel[k]);
-  const tot = (DATA[tipoActual] || []).length;
-  let h = `<span class="chips-n">${n} de ${tot} excesos</span>`;
-  act.forEach(k => {
-    const D = DIMS[k];
-    const vals = [...sel[k]].map(v => D.fmt ? D.fmt(v) : v).map(v => v.length > 40 ? v.slice(0, 38) + '…' : v);
-    const txt = vals.length > 2 ? `${vals.slice(0, 2).join(', ')} +${vals.length - 2}` : vals.join(', ');
-    h += `<span class="chip" data-quitar="${k}" title="Quitar filtro">${D.lbl}: ${esc(txt)} ✕</span>`;
-  });
-  h += act.length ? '' : '<span class="chips-tip">Tocá un conductor, unidad, zona o mes en los gráficos para filtrar. Ctrl + clic para sumar varios.</span>';
-  el.innerHTML = h;
 }
 
 function contar(rows, fn) {
   const m = new Map();
   rows.forEach(r => { const k = fn(r) || '—'; m.set(k, (m.get(k) || 0) + 1); });
-  return [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
 function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-const apagado = (dim, k) => sel[dim] && !sel[dim].has(k);
 
-function barras(id, pares, dim) {
+function barras(id, pares) {
   const el = document.getElementById(id);
   if (!pares.length) { el.innerHTML = '<div class="vacio">Sin datos para los filtros aplicados</div>'; return; }
   const max = pares[0][1];
   el.innerHTML = pares.map(([k, v]) => `
-    <div class="bar-item clk${apagado(dim, k) ? ' dim' : ''}" data-dim="${dim}" data-val="${esc(k)}" title="${esc(k)}: ${v}">
+    <div class="bar-item" title="${esc(k)}: ${v}">
       <div class="bar-lbl">${esc(k)}</div>
       <div class="bar-track"><div class="bar-fill" style="width:${(v / max * 85).toFixed(1)}%"></div><span class="bar-val">${v}</span></div>
     </div>`).join('');
 }
 
-function torta(id, pares, dim) {
+function torta(id, pares) {
   const el = document.getElementById(id);
   const total = pares.reduce((s, p) => s + p[1], 0);
   if (!total) { el.innerHTML = '<div class="vacio">Sin datos</div>'; return; }
   let acc = 0; const segs = []; const lbls = [];
   pares.forEach(([k, v], i) => {
-    let col = PAL[i % PAL.length];
-    if (apagado(dim, k)) col = col + '40';
+    const col = PAL[i % PAL.length];
     const a0 = acc / total, a1 = (acc + v) / total;
     segs.push(`${col} ${(a0 * 360).toFixed(2)}deg ${(a1 * 360).toFixed(2)}deg`);
     const pct = v / total * 100;
@@ -559,11 +456,10 @@ function torta(id, pares, dim) {
     acc += v;
   });
   el.innerHTML = `<div class="pie-wrap">
-    <div class="pie clk" data-dim="${dim}" style="background:conic-gradient(${segs.join(',')})">${lbls.join('')}</div>
+    <div class="pie" style="background:conic-gradient(${segs.join(',')})">${lbls.join('')}</div>
     <div class="legend">${pares.map(([k, v], i) =>
-      `<div class="clk${apagado(dim, k) ? ' dim' : ''}" data-dim="${dim}" data-val="${esc(k)}" title="${esc(k)}: ${v}"><span class="sw" style="background:${PAL[i % PAL.length]}"></span><span class="tx">${esc(k)}</span><span class="pc">${(v / total * 100).toFixed(1)}%</span></div>`).join('')}
+      `<div title="${esc(k)}: ${v}"><span class="sw" style="background:${PAL[i % PAL.length]}"></span><span class="tx">${esc(k)}</span><span class="pc">${(v / total * 100).toFixed(1)}%</span></div>`).join('')}
     </div></div>`;
-  el.querySelector('.pie')._pares = pares;
 }
 
 function fmtFecha(d, conHora) {
@@ -607,7 +503,7 @@ function chartVel(rows) {
   el.innerHTML = s;
 }
 
-/* Evolución mensual — clic en un mes filtra el resto */
+/* Evolución mensual */
 function chartTiempo(rows) {
   const el = document.getElementById('chTiempo');
   const ev = rows.filter(r => r._f);
@@ -615,14 +511,16 @@ function chartTiempo(rows) {
   const ini = new Date(Math.min(...ev.map(r => r._f))), fin = new Date(Math.max(...ev.map(r => r._f)));
   const meses = [];
   for (let d = new Date(ini.getFullYear(), ini.getMonth(), 1); d <= fin; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) meses.push(d);
-  const cnt = new Map(meses.map(m => [mesKey(m), 0]));
-  ev.forEach(r => { const k = mesKey(r._f); cnt.set(k, (cnt.get(k) || 0) + 1); });
-  const serie = meses.map(m => [m, cnt.get(mesKey(m)) || 0]);
+  const key = d => d.getFullYear() * 12 + d.getMonth();
+  const cnt = new Map(meses.map(m => [key(m), 0]));
+  ev.forEach(r => { const k = key(r._f); cnt.set(k, (cnt.get(k) || 0) + 1); });
+  const serie = meses.map(m => [m, cnt.get(key(m)) || 0]);
   const H = 300, pl = 34, pb = 44, pt = 22;
   const W = Math.max(el.clientWidth || 600, pl + serie.length * 34 + 20);
   const max = Math.max(...serie.map(s => s[1]), 1);
   const paso = (W - pl - 20) / Math.max(serie.length - 1, 1);
   const x = i => pl + 10 + i * paso, y = v => pt + (H - pt - pb) * (1 - v / max);
+  const ab = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   let s = `<svg width="${W}" height="${H}" font-size="11" font-family="Calibri,Arial">`;
   const ticks = 4;
   for (let t = 0; t <= ticks; t++) {
@@ -631,12 +529,9 @@ function chartTiempo(rows) {
   }
   s += `<polyline fill="none" stroke="#378ADD" stroke-width="2.5" points="${serie.map((p, i) => x(i) + ',' + y(p[1])).join(' ')}"/>`;
   serie.forEach(([m, v], i) => {
-    const k = mesKey(m), off = apagado('mes', k), on = sel.mes && sel.mes.has(k);
-    s += `<g class="clk" data-dim="mes" data-val="${k}" opacity="${off ? .3 : 1}">
-      <rect x="${x(i) - paso / 2}" y="${pt}" width="${paso}" height="${H - pt - pb + 34}" fill="${on ? '#378ADD22' : 'transparent'}"/>
-      <circle cx="${x(i)}" cy="${y(v)}" r="${on ? 6 : 4}" fill="#378ADD"><title>${mesLbl(k)}: ${v}</title></circle>
-      <text x="${x(i)}" y="${y(v) - 8}" text-anchor="middle" fill="#378ADD" font-weight="700">${v}</text>
-      <text x="${x(i)}" y="${H - pb + 16}" text-anchor="middle" fill="#6b7280">${MES_AB[m.getMonth()]}</text></g>`;
+    s += `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="#378ADD"><title>${ab[m.getMonth()]} ${m.getFullYear()}: ${v}</title></circle>`;
+    s += `<text x="${x(i)}" y="${y(v) - 8}" text-anchor="middle" fill="#378ADD" font-weight="700">${v}</text>`;
+    s += `<text x="${x(i)}" y="${H - pb + 16}" text-anchor="middle" fill="#6b7280">${ab[m.getMonth()]}</text>`;
     if (i === 0 || m.getMonth() === 0) s += `<text x="${x(i)}" y="${H - pb + 30}" text-anchor="middle" fill="#6b7280" font-weight="700">${m.getFullYear()}</text>`;
   });
   s += `<line x1="${pl}" x2="${W}" y1="${H - pb}" y2="${H - pb}" stroke="#c8ccd4"/></svg>`;
@@ -649,8 +544,8 @@ function renderMapa(rows) {
   if (typeof L === 'undefined') { el.innerHTML = '<div class="vacio">No se pudo cargar el mapa (sin conexión a la librería)</div>'; return; }
   if (!mapa) {
     mapa = L.map('mapa', { scrollWheelZoom: false }).setView([-33.6, -64.5], 6);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 18
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 18
     }).addTo(mapa);
   }
   if (capaHeat) mapa.removeLayer(capaHeat);
